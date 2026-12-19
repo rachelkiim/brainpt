@@ -4,42 +4,82 @@
 
 Yunjeong Jeong, Chaewon Kim, Sungmin Ha, Seoyoung Choi, Sanghoon Han · Department of Psychology, Yonsei University
 
-BrainPT is an iOS app that interrupts short-form viewing with a brief set of cognitive tasks once daily Instagram + YouTube use reaches 30 minutes. Instead of blocking use, it targets the neural state during viewing.
+Analysis code for the study. **Results are reported in the paper (JMIR Formative
+Research, revised version); they are not repeated here.**
 
-<p align="center">
-  <img src="figures/brainpt_app.png" width="860" alt="BrainPT app screens">
-</p>
+Tag [`v1.1-revision`](https://github.com/rachelkiim/brainpt/releases/tag/v1.1-revision)
+is the code version that produced the numbers in the revised manuscript.
 
-## Results
+## Repository layout
 
-**Study 1 (n=9): a single insertion moves the prefrontal state.**
-Right dorsolateral prefrontal activation (fNIRS) fell below rest during short-form viewing and rose above it during goal-directed tasks (−0.093 vs +0.180, P=.002). The viewing block right after a BrainPT insertion moved toward the task state (+0.110, P=.02).
+| Path | Contents |
+| --- | --- |
+| `common/eeg/` | EEG preprocessing (`eeg_pipeline.py`, R3 rule), wPLI, entropy, marker/CSV loading, EEG statistics |
+| `common/fnirs/` | fNIRS statistics and equivalence/retest analyses |
+| `study1/` | Study 1 analyses (BART preprocessing notebook, F4 cluster correction and null variants) |
+| `study2/` | Study 2 analyses (daily self-report, Firebase export, connectivity, block splits) |
+| `config/` | `preprocessing_R3.yaml` — the preprocessing settings, written out for the record |
+| `environment/` | Pinned software environment (`environment.yml`, `requirements-lock.txt`) |
+| `paper_figures/` | Code that draws Figures 2–4 of the revised manuscript, with the figure-format gate |
+| `verify/` | Recomputation and reproduction scripts |
+| `CHANGES.md` | How the preprocessing rule changed between the submitted and revised versions |
 
-<p align="center">
-  <img src="figures/study1_insertion.png" width="860" alt="Study 1 prefrontal activation by block">
-</p>
+## Installing the environment
 
-**Study 2 (13 vs 8): daily short-form use fell after 2 weeks.**
-Use dropped from 143.5 to 50.9 min/day in the experimental group and rose from 104.8 to 132.9 in the control group (difference −120.7 min, P=.004, d=−1.35). ADHD self-report and resting neural measures did not differ between groups.
-
-<p align="center">
-  <img src="figures/study2_shortform_use.png" width="520" alt="Daily short-form use before and after 2 weeks">
-</p>
-
-**BrainPT engages the brain differently from viewing.** Before the intervention (n=18), beta-band coupling rose across the scalp during BrainPT and fell during short-form viewing.
-
-<p align="center">
-  <img src="figures/study2_beta_coupling.png" width="760" alt="Beta-band coupling by condition">
-</p>
-
-All analyses are exploratory; Study 2 is nonrandomized and its primary outcome is self-reported. Full paper figures are in [`figures/paper/`](figures/paper).
-
-## Code
-
-`common/` holds the EEG and fNIRS pipelines and statistics, `study1/` and `study2/` the study-specific analyses. Participant data are not included (available from the corresponding author on reasonable request); scripts expect them under `data/study1/` and `data/study2/`.
+The pinned environment is what the revision's numbers were computed with.
 
 ```bash
-pip install -r requirements.txt
-cd common/eeg && python reproduce_eeg.py
+conda env create -f environment/environment.yml
+conda activate brainpt-r3
 ```
 
+Or with pip into a fresh Python 3.10 virtual environment:
+
+```bash
+python -m venv .venv && . .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -r environment/requirements-lock.txt
+```
+
+`environment/README.md` explains which versions are pinned and why.
+
+## Participant data are not in this repository
+
+No participant data are included — not in the working tree and not in any past
+commit. The scripts expect data under `data/study1/` and `data/study2/`, which is
+excluded by `.gitignore`. Data are available from the corresponding author on
+reasonable request.
+
+**Every script below therefore stops with a missing-path error on a fresh clone.**
+That is expected.
+
+## Run order
+
+Preprocessing runs first; everything else reads its output.
+
+1. **Preprocessing and quantification** — reproduces the revision's values under the R3 rule:
+
+   ```bash
+   python verify/recompute_all.py --rule R3 --out recompute_R3.csv
+   ```
+
+   It loads `common/eeg/eeg_pipeline.py`. Settings are listed in `config/preprocessing_R3.yaml`.
+
+2. **Determinism check** — the same recording twice under R3 (must agree to machine
+   precision) and under the published rule `P` as a positive control (must disagree):
+
+   ```bash
+   python verify/determinism_check.py --rule R3 --edf-dir data/01_raw --out run.csv
+   ```
+
+3. **Study-level analyses** — `common/eeg/reproduce_eeg.py`, `common/fnirs/reproduce_fnirs.py`,
+   `common/fnirs/fnirs_statistics.py`, then the `study1/` and `study2/` scripts.
+
+4. **Figures** — Figures 2–4 of the revised manuscript. The layout is fixed once at
+   1200 px; the full-size version re-renders the same layout at higher resolution:
+
+   ```bash
+   cd paper_figures
+   python fig_sub_F2.py _JMIR     # 1200 px version
+   python fig_sub_F2.py           # full-size version
+   python fig_sub_jmir_check.py   # format gate
+   ```

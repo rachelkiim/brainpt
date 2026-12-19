@@ -1,0 +1,87 @@
+# BrainPT - R3 preprocessing settings (the settings behind the revised manuscript)
+# 2026-12-19. Sources for these values: Multimedia Appendix 2, sections A1 and J.
+# This file is documentation. The pipeline holds its values in code, so editing
+# this file changes no output. If code and this file disagree, the code is what ran.
+
+rule: R3                      # main rule: correlation criterion unused, no cap
+decided_on: 2026-12-12        # fixed before any number was computed
+
+eeg:
+  montage: EPOC X             # Emotiv EPOC X, 14 channels
+  channels: [AF3, F7, F3, FC5, T7, P7, O1, O2, P8, T8, FC6, F4, F8, AF4]
+  sfreq_hz: 128
+  filter:
+    band_hz: [1, 40]
+    design: FIR
+    window: firwin
+  bad_channels:
+    detector: pyprep.NoisyChannels
+    random_state: 97
+    criteria: [nan_flat, deviation]      # R3: correlation not used
+    deviation_threshold: 4               # pyprep default is 5
+    cap_rule: null                       # R3: over-detection cap removed
+  reference: common_average_before_ica
+  ica:
+    method: infomax_extended
+    n_components: "min(n_good - 1, 10)"
+    random_state: 97
+    max_iter: 500
+  component_rejection:
+    classifier: ICLabel
+    classifier_input: separate_1_100_hz_copy_average_referenced
+    reject_classes: [eye_blink, muscle_artifact, line_noise, channel_noise]
+    probability_threshold: 0.80
+  interpolation:
+    method: spherical_spline
+    when: after_ica
+    scope: flagged_channels_only
+  markers:
+    source: per_recording_marker_file
+    fields: [latency, duration, type]
+    unit: samples_at_128hz
+    scale_correction: "n_clean / n_original"
+  segmentation:
+    min_block_s: {standard: 30, brainpt: 15}
+    baseline_trim_s: {head: 30, tail: 20}
+  spectrum:
+    method: welch
+    window_s: 1                 # 1 Hz bins; every band power in the paper uses this
+    overlap: 0.5
+    band_edges: half_open        # [low, high); beta is [12, 30]
+    bands_hz: {delta: [1, 4], theta: [4, 8], alpha: [8, 12], beta: [12, 30]}
+    normalisation: "dB = 10 * log10(P_condition / P_baseline)"
+  spectrum_exploratory:
+    window_s: 2                  # 0.5 Hz; used only for the F4 cluster analysis
+    used_for: [f4_cluster]
+
+connectivity:
+  metric: wPLI
+  pairs_total: 91
+  prespecified_pairs: [AF3-P7, F3-P7, P8-F4, P8-AF4]
+
+fnirs:
+  pipeline: NIRSIT_Quest        # vendor pipeline; no project code implements it
+  chromophore_reported: HbO
+  analysis_channel: ch01        # right DLPFC (BA46), prespecified
+  # column names actually observed in the exported design matrix
+  glm_regressors_observed: [condition, constant, SSR_mean, ANGLE_X, ANGLE_Y, ANGLE_Z]
+  short_separation_regression: true     # regressor file present in 52 of 54 sessions
+  short_separation_missing_sessions: ["S1-05 visit 1", "S2-07 visit 1"]
+  bandpass_hz: [0.005, 0.1]
+  bandpass_method: DCT
+  hrf_basis: canonical + temporal derivative + dispersion derivative
+  autocorrelation: AR-IRLS
+  nuisance_regressors: ["short-separation channel mean (<=8 mm)", "head angle"]
+
+statistics:
+  multiplicity: benjamini_hochberg_within_prespecified_families
+  study1_permutation: {type: exact_sign_flip, n: 512}
+  ancova: "V2 ~ group + V1"
+  interaction_model: "V2 ~ group * V1"
+  equivalence_bound: 0.5        # conventional bound, not prespecified
+
+environment:
+  python: "3.10"
+  lock: environment/requirements-lock.txt
+  conda: environment/environment.yml
+  PYTHONHASHSEED: 0

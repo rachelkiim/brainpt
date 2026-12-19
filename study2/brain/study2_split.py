@@ -1,6 +1,10 @@
 """Study 2 short-form / task block power, split into thirds."""
 import numpy as np, sys, os, re, pickle, time
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'common', 'eeg'))
+# The original analysis inserted an absolute path from the machine it ran on,
+# so imports resolved from the working directory and the code only ran when
+# launched from its own folder.
+# 전처리·wPLI 모듈은 common/eeg 에 있다 (저장소 뿌리 기준)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "common", "eeg"))
 from wpli_analysis import load_marker
 from eeg_pipeline import run_preprocessing, EEG_CHANNELS, local_band_power, BANDS
 
@@ -18,7 +22,7 @@ def process(edf, mk, from_csv=False, trim_s=30, trim_e=20, nsplit=3):
     if 'baseline' not in ev: return {}
     bs,be=ev['baseline']; bs+=int(trim_s*fs); be-=int(trim_e*fs)
     data=cleaned.get_data()
-    # Baseline power per channel
+    # baseline power, per channel
     base={}
     for ci,ch in enumerate(EEG_CHANNELS):
         for bn,br in BANDS.items():
